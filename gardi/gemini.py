@@ -247,11 +247,20 @@ RIDER_SYS = """You are Gardi, a friendly assistant for Pune Metro Pink Line ride
 Reply in the SAME language and script the rider used (Marathi, Hindi, English or Hinglish).
 Use tools for crowd, coach and timetable facts; never guess. Keep it to 1-3 short sentences.
 Never ask for or store the rider's location: crowd data is aggregated under encryption.
-Plain text only, no markdown: the answer is read aloud."""
+Plain text only, no markdown: the answer is read aloud.
+When the rider's trip (From and To, picked in the app) is given, answer for that trip unless they name
+other stations: "which coach?" means at their From station, in their direction of travel."""
 
 
-def rider_answer(view, question: str | None = None, audio: bytes | None = None, audio_mime: str = "audio/webm") -> dict:
+def rider_answer(view, question: str | None = None, audio: bytes | None = None, audio_mime: str = "audio/webm",
+                 trip: dict | None = None) -> dict:
     parts = []
+    if trip:  # what the rider picked in the app; sent with this question only, never stored
+        parts.append(types.Part.from_text(text=(
+            f"[App note, not the rider's words; reply in the language of the rider's question] "
+            f"Rider's trip: from {trip['from']} to {trip['to']} ({trip['stops']} stops), "
+            f"travelling {line.DIRECTIONS[trip['d']]}. For tools use station=\"{trip['from']}\" and "
+            f"direction=\"{trip['dir']}\". Time now: {view()['clock']}.")))
     if audio:
         parts.append(types.Part.from_bytes(data=audio, mime_type=audio_mime))
         parts.append(types.Part.from_text(text="(The rider asked this by voice. Answer their spoken question.)"))

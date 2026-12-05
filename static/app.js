@@ -63,7 +63,7 @@ function setTrip(from, to) {
   if (from === to) to = S.meta.stations[idx(from) > 0 ? idx(from) - 1 : 1];
   S.station = from; S.to = to; S.dir = dirOf(from, to);
   $("st").value = from; $("to").value = to;
-  $("ans").innerHTML = ""; renderMap(); loadOcc();
+  $("ans").innerHTML = ""; $("q").placeholder = `Ask about ${from} → ${to}`; renderMap(); loadOcc();
 }
 
 // ------------------------------------------------------------ crowd along the line (tap a station to pick it)
@@ -113,7 +113,8 @@ async function ask(audio) {
   fd.append("question", audio ? "" : q);
   fd.append("speak_reply", "false");  // show text at once; voice follows
   if (audio) fd.append("audio", audio, "q.webm");
-  $("ans").innerHTML = `<div class="msg user">${audio ? "🎙️ Voice question" : esc(q)}</div><div class="msg model"><span class="spin"></span></div>`;
+  fd.append("station", S.station); fd.append("to", S.to);  // Gemini answers for the trip you picked
+  $("ans").innerHTML = `<div class="trip-ctx">✦ Gemini knows your trip: ${esc(S.station)} → ${esc(S.to)}</div><div class="msg user">${audio ? "🎙️ Voice question" : esc(q)}</div><div class="msg model"><span class="spin"></span></div>`;
   $("q").value = "";
   try {
     const r = await api("/api/rider/ask", { method: "POST", body: fd });

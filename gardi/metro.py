@@ -408,13 +408,24 @@ def speak(req: SpeakReq):
 
 
 @app.post("/api/rider/ask")
-async def rider_ask(question: str = Form(""), speak_reply: bool = Form(False), audio: UploadFile | None = File(None)):
+async def rider_ask(question: str = Form(""), speak_reply: bool = Form(False), audio: UploadFile | None = File(None),
+                    station: str = Form(""), to: str = Form("")):
     _need_snapshot()
     data = await audio.read() if audio else None
     if not question and not data:
         raise HTTPException(400, "ask something")
+    trip = None
+    try:  # the From/To the rider picked: Gemini answers for that trip
+        i, j = (line.station_index(station), line.station_index(to)) if station and to else (0, 0)
+        if i != j:
+            d = 0 if j > i else 1
+            trip = {"from": line.STATIONS[i], "to": line.STATIONS[j], "d": d, "dir": "civil court" if d == 0 else "maan",
+                    "stops": abs(j - i)}
+    except (KeyError, ValueError):
+        pass
     ans = await run_in_threadpool(_ai, gemini.rider_answer, view, question or None, data,
-                                  (audio.content_type if audio else None) or "audio/webm")
+                                  (audio.content_type if audio else None) or "audio/webm", trip)
+    ans["trip"] = trip
     if speak_reply and ans["text"]:
         try:
             ans["wav_b64"] = await run_in_threadpool(gemini.speak, ans["text"], "Puck", "friendly, quick, helpful")
