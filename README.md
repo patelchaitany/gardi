@@ -85,22 +85,28 @@ answer still comes from Gemini.
 
 ## Writeup (≤250 words)
 
-**Gardi: Which Coach Has Space, Without Tracking Anyone** — *Encrypted crowd forecasting for Pune Metro riders, explained by Gemini*
+Also in [DESCRIPTION.md](DESCRIPTION.md). Demo video: [docs/gardi_demo.mp4](docs/gardi_demo.mp4) (34 s, 0.6 MB).
 
-On the Pink Line at Hinjewadi rush hour, riders squeeze into packed coaches while the next coach
-is half empty. Knowing where the space is means knowing where everyone is, and nobody should have
-to be tracked for that. Gardi removes that trade-off. Each rider's phone encrypts its station, coach
-and direction with fully homomorphic encryption (CKKS). An untrusted aggregator on Cloud Run adds
-the encrypted reports and runs a forecast model whose weights are also encrypted, so it never sees
-a rider or the model; it holds no secret key and proves it live. Gardi's key service decrypts only
-the totals, and any coach with fewer than three reports is hidden before anyone, including Gemini,
-sees it.
+*Encrypted crowd forecasting for Pune Metro Pink Line riders, guided by Gemini.*
 
-Gemini works only on that privacy-safe side, and only for riders. Pick your station and direction
-and Gardi answers one question: which coach to board. Gemini adds a one-line tip for your trip,
-such as which train to take and where crowds are building ahead. Riders can ask by voice in
-Marathi, Hindi or English and hear the answer spoken back. Gemini also reads event posters and
-feeds the expected crowd into the forecast.
+**Live:** https://how2me.me/gardi/ · **Code:** https://github.com/patelchaitany/gardi · **Demo:** [docs/gardi_demo.mp4](docs/gardi_demo.mp4)
 
-The full encrypted round trip for 500 riders takes under a second on CPU, with a maximum error of
-0.00003. Riders get a less crowded ride without anyone building a surveillance system.
+At Hinjewadi rush hour, riders squeeze into a packed coach while the next is half empty.
+Finding the space usually means tracking everyone. Gardi removes that trade-off.
+
+Each rider's phone encrypts its station, coach and direction with fully homomorphic encryption
+(CKKS, TenSEAL). An untrusted server adds the encrypted reports and runs a forecast model whose
+weights are also encrypted. It holds no secret key, so it never sees a rider or the model.
+Gardi's key service decrypts only the totals and hides any coach with fewer than three reports.
+Forecasting 500 riders takes under a second on a CPU.
+
+Gemini works only on those privacy-safe totals, and only for riders:
+
+- **Board the right coach:** pick From and To; Gemini adds a one-line tip for the trip.
+- **Ask by voice or text** in Marathi, Hindi or English, and hear the answer spoken back.
+- **Plan my day:** list your trips and needs ("must reach Hinjewadi by 9:00"); Gemini picks each
+  train and coach around the IT shift change and stadium events.
+- **Event posters:** Gemini reads a poster photo and adds the expected crowd to the forecast.
+
+Gardi is a rider app. It does not work for or advise the Metro authority. Riders use it free;
+employers and event organisers pay for comfortable journeys without tracking anyone.

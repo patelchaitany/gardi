@@ -15,6 +15,9 @@ from google.genai import types
 
 from . import line
 
+TIMEOUT_MS = int(os.environ.get("GEMINI_TIMEOUT_MS", "45000"))  # never let one Gemini call hang a request
+BUDGET_S = float(os.environ.get("GEMINI_BUDGET_S", "100"))  # total time across the fallback chain
+
 MODEL = os.environ.get("GEMINI_MODEL", "gemini-4-hydrogen")
 FALLBACK_MODELS = [m.strip() for m in os.environ.get("GEMINI_FALLBACK_MODELS", "gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.8-flash,gemini-3.7-flash").split(",") if m.strip()]
 TTS_MODEL = os.environ.get("GEMINI_TTS_MODEL", "gemini-3.8-flash-tts")
@@ -35,7 +38,7 @@ def client() -> genai.Client:
         if not (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
                 or os.environ.get("GOOGLE_GENAI_USE_VERTEXAI")):
             raise NoKey("Set GEMINI_API_KEY (from aistudio.google.com) to enable Gemini.")
-        _client = genai.Client()
+        _client = genai.Client(http_options=types.HttpOptions(timeout=TIMEOUT_MS))
     return _client
 
 
@@ -55,7 +58,10 @@ def _generate(contents, config: types.GenerateContentConfig, model: str = MODEL,
     if think and THINKING and config.thinking_config is None:
         config = config.model_copy(update={"thinking_config": types.ThinkingConfig(thinking_level=THINKING)})
     last = None
+    start = _t.time()
     for m in chain:
+        if _t.time() - start > BUDGET_S and last is not None:
+            break  # out of time: answer with an error rather than keep the rider waiting
         if _cooldown.get(m, 0) > _t.time() and m != chain[-1]:
             continue
         cfg = config
@@ -77,7 +83,9 @@ def _generate(contents, config: types.GenerateContentConfig, model: str = MODEL,
                     _cooldown[m] = _t.time() + 86400
                 elif "503" in err or "UNAVAILABLE" in err or "overloaded" in err.lower():
                     _cooldown[m] = _t.time() + 60
-                elif "SSL" in err or "EOF" in err or "timed out" in err.lower() or "connection" in err.lower():
+                elif "timed out" in err.lower() or "timeout" in err.lower() or "DEADLINE_EXCEEDED" in err:
+                    _cooldown[m] = _t.time() + 120  # slow model: try the next one instead of waiting again
+                elif "SSL" in err or "EOF" in err or "connection" in err.lower():
                     continue  # transient network blip: retry the same model once
                 else:
                     raise
@@ -193,7 +201,7 @@ def speak(text: str, voice: str = "Kore", style: str = "friendly, clear, warm") 
     client()  # key check
     text = re.sub(r"[*_#`]+", "", text)
     if _tts_client is None:
-        _tts_client = genai.Client(http_options={"api_version": "v1beta"})
+        _tts_client = genai.Client(http_options=types.HttpOptions(api_version="v1beta", timeout=TIMEOUT_MS))
     try:
         it = _tts_client.interactions.create(
             model=TTS_MODEL,

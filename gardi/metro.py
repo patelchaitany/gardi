@@ -15,6 +15,7 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
 from . import fhe, gemini, line
@@ -253,7 +254,8 @@ def delete_event(i: int):
 @app.post("/api/poster")
 async def poster(file: UploadFile = File(...)):
     data = await file.read()
-    ev = _ai(gemini.poster_event, data, file.content_type or "image/jpeg")
+    # Gemini calls block, so run them off the event loop: one slow call must not freeze the app
+    ev = await run_in_threadpool(_ai, gemini.poster_event, data, file.content_type or "image/jpeg")
     if ev.get("is_event", True):
         ev["source"] = "poster (Gemini)"
         M["events"].append(ev)
@@ -411,10 +413,11 @@ async def rider_ask(question: str = Form(""), speak_reply: bool = Form(False), a
     data = await audio.read() if audio else None
     if not question and not data:
         raise HTTPException(400, "ask something")
-    ans = _ai(gemini.rider_answer, view, question or None, data, (audio.content_type if audio else None) or "audio/webm")
+    ans = await run_in_threadpool(_ai, gemini.rider_answer, view, question or None, data,
+                                  (audio.content_type if audio else None) or "audio/webm")
     if speak_reply and ans["text"]:
         try:
-            ans["wav_b64"] = gemini.speak(ans["text"], "Puck", "friendly, quick, helpful")
+            ans["wav_b64"] = await run_in_threadpool(gemini.speak, ans["text"], "Puck", "friendly, quick, helpful")
         except Exception as e:  # noqa: BLE001  text answer still useful without voice
             ans["tts_error"] = str(e)[:200]
     return ans

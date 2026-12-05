@@ -111,14 +111,15 @@ async function ask(audio) {
   const q = $("q").value.trim();
   const fd = new FormData();
   fd.append("question", audio ? "" : q);
-  fd.append("speak_reply", "true");
+  fd.append("speak_reply", "false");  // show text at once; voice follows
   if (audio) fd.append("audio", audio, "q.webm");
   $("ans").innerHTML = `<div class="msg user">${audio ? "🎙️ Voice question" : esc(q)}</div><div class="msg model"><span class="spin"></span></div>`;
   $("q").value = "";
   try {
     const r = await api("/api/rider/ask", { method: "POST", body: fd });
     $("ans").lastElementChild.textContent = r.text;
-    if (r.wav_b64) new Audio("data:audio/wav;base64," + r.wav_b64).play().catch(() => {});
+    if (r.text) api("/api/speak", { method: "POST", body: JSON.stringify({ text: r.text }) })
+      .then(({ wav_b64 }) => wav_b64 && new Audio("data:audio/wav;base64," + wav_b64).play().catch(() => {})).catch(() => {});
   } catch (e) { $("ans").lastElementChild.textContent = e.message; }
 }
 $("askForm").onsubmit = (e) => { e.preventDefault(); if ($("q").value.trim()) ask(); };
