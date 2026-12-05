@@ -7,8 +7,8 @@
 <title>Gardi · Which coach has space?</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/style.css?v=33">
-<link rel="stylesheet" href="/static/focus.css?v=33">
+<link rel="stylesheet" href="static/style.css?v=41">
+<link rel="stylesheet" href="static/focus.css?v=41">
 </head>
 <body class="focus">
 <header class="topbar">
@@ -52,8 +52,9 @@
   <div id="dayView" class="view" hidden>
     <div id="trips" class="trips"></div>
     <button class="ghost add-trip" id="addTrip">+ Add a trip</button>
-    <button class="primary big" id="planBtn">Plan my day</button>
-    <p class="mut small note">Later times use a typical day's crowd, not live counts. Your trips are saved on this phone and go to Gemini only to write the plan, with no name or account.</p>
+    <label class="prefs"><span class="spark">✦</span><input id="prefs" maxlength="300" autocomplete="off" placeholder="Tell Gemini anything, e.g. I use the women's coach, must reach Hinjewadi by 9:15"></label>
+    <button class="primary big" id="planBtn"><span class="i">✦</span>Plan my day with Gemini</button>
+    <p class="mut small note">Gemini picks each train and coach from a typical day's crowd (later times aren't live counts). Your trips stay saved on this phone and go to Gemini only to plan, with no name or account.</p>
     <div id="planOut"></div>
   </div>
 </main>
@@ -80,6 +81,6 @@
 </aside>
 <div class="scrim" id="scrim" hidden></div>
 <div id="toast"></div>
-<script src="/static/app.js?v=33"></script>
+<script src="static/app.js?v=41"></script>
 </body>
 </html>

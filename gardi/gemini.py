@@ -16,7 +16,7 @@ from google.genai import types
 from . import line
 
 MODEL = os.environ.get("GEMINI_MODEL", "gemini-4-hydrogen")
-FALLBACK_MODELS = [m.strip() for m in os.environ.get("GEMINI_FALLBACK_MODELS", "gemini-3.6-flash,gemini-3.5-flash-lite").split(",") if m.strip()]
+FALLBACK_MODELS = [m.strip() for m in os.environ.get("GEMINI_FALLBACK_MODELS", "gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.8-flash,gemini-3.7-flash").split(",") if m.strip()]
 TTS_MODEL = os.environ.get("GEMINI_TTS_MODEL", "gemini-3.8-flash-tts")
 TTS_FALLBACK = os.environ.get("GEMINI_TTS_FALLBACK_MODEL", "gemini-2.5-flash-preview-tts")
 LANGS = {"en": "English", "hi": "Hindi", "mr": "Marathi"}
@@ -297,17 +297,29 @@ def rider_tip(view, i: int, d: int, j: int | None = None) -> dict:
 # ------------------------------------------------------------------ 7. plan my day
 DAY_SCHEMA = {"type": "object", "properties": {
     "summary": {"type": "string", "description": "the whole day in one or two plain sentences, at most 35 words"},
-    "notes": {"type": "array", "items": {"type": "string", "description": "one plain sentence for this trip, at most 22 words"}},
-}, "required": ["summary", "notes"]}
+    "trips": {"type": "array", "description": "one entry per trip, in the same order", "items": {
+        "type": "object", "properties": {
+            "leave_at": {"type": "string", "description": "copy exactly one of this trip's option leave_at times"},
+            "coach": {"type": "string", "enum": line.COACHES},
+            "note": {"type": "string", "description": "why this train and coach, plus one heads-up; at most 25 words"},
+        }, "required": ["leave_at", "coach", "note"]}},
+}, "required": ["summary", "trips"]}
+
+PLAN_SYS = """You are Gardi, planning a Pune Metro Pink Line rider's day. You talk only to the rider.
+For every trip you get up to five real departures within 30 minutes of the time they asked for. Each has
+the typical crowd in every coach at their boarding station, the busiest station on their route and the
+arrival time. Choose ONE departure (copy its leave_at exactly) and ONE coach for each trip.
+Weigh, in order: the rider's preferences and any arrival deadline; a coach with real space (under about
+60% is comfortable, "nearly empty" is best); avoiding routes above 100%; staying close to the asked time
+(do not move a trip more than 15 minutes unless it buys clearly more space); events and the IT shift change.
+Coach 1 is the women's coach. If the preferences say the rider can use it, treat it like any other
+coach and choose it whenever it is the emptiest. Otherwise choose Coach 2 or Coach 3, and mention Coach 1
+in the note when it is much emptier. Plain text, no markdown."""
 
 
 def day_plan(facts: dict) -> dict:
-    """Gardi picks each trip's train and coach from typical-day totals; Gemini explains the day."""
-    prompt = ("A rider's trips for today. For each, Gardi already chose the departure and coach with the most "
-              "space near the time they asked for, from a typical day's crowd totals. 'best' may be the women's "
-              "coach; 'general' is the best coach for everyone. Public events are listed too.\n" + json.dumps(facts) +
-              "\nWrite a summary of the day and exactly one note per trip, in the same order. Keep the chosen "
-              "times and coaches exactly. Say why (crowd, shift change, event) and give one useful heads-up.")
-    cfg = types.GenerateContentConfig(system_instruction=TIP_SYS, response_mime_type="application/json",
+    """Gemini plans the day: picks each trip's departure and coach from real options and explains it."""
+    prompt = "Plan this rider's day.\n" + json.dumps(facts)
+    cfg = types.GenerateContentConfig(system_instruction=PLAN_SYS, response_mime_type="application/json",
                                       response_json_schema=DAY_SCHEMA)
     return json.loads(_generate(prompt, cfg).text)

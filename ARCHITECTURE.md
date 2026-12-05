@@ -31,8 +31,8 @@ server that does the math sees neither. Gemini works only on privacy-safe aggreg
  │     line / station / coach / timetable / events tools ·          │
  │     spoken reply (gemini-3.8-flash-tts) in mr / hi / en          │
  │  3. Event posters   multimodal image → event JSON → surge        │
- │  4. Plan my day     trips → best train + coach (typical day) →   │
- │     Gemini summary + one note per trip, spoken on request        │
+ │  4. Plan my day     Gemini picks train + coach per trip from     │
+ │     real options (typical day) + summary, spoken on request      │
  │  Riders only: Gardi gives no advice to the Metro authority.      │
  └─────────────────────────────────────────────────────────────────┘
 ```

@@ -10,7 +10,9 @@ const S = { meta: null, snap: null, station: "Baner", to: "Hinjewadi", dir: "maa
 const idx = (name) => S.meta.stations.indexOf(name);
 // direction comes from the trip: Civil Court has the higher index
 const dirOf = (a, b) => (idx(b) > idx(a) ? "civil" : "maan");
-let BASE = "", EDGE = false;
+// works at the site root and under a prefix such as how2me.me/gardi/
+const ROOT = location.pathname.replace(/[^/]*$/, "").replace(/\/$/, "");
+let BASE = ROOT, EDGE = false;
 
 function toast(m) { const t = $("toast"); t.textContent = m; t.style.display = "block"; clearTimeout(t._h); t._h = setTimeout(() => (t.style.display = "none"), 6000); }
 async function api(path, opts = {}) {
@@ -146,7 +148,7 @@ $("swap").onclick = () => setTrip(S.to, S.station);
 async function tap(coach) {
   $("tapOut").innerHTML = `<span class="spin"></span>`;
   try {
-    const r = await fetch("/edge/tap", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ station: S.station, coach, direction: S.dir }) }).then((x) => x.json());
+    const r = await fetch(ROOT + "/edge/tap", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ station: S.station, coach, direction: S.dir }) }).then((x) => x.json());
     $("tapOut").innerHTML = `<p class="small">Encrypted on this device in <b>${r.encrypt_ms} ms</b>. Only <b>${fmtB(r.bytes)}</b> of noise left your phone.</p><div class="hex">${r.hex_preview.replace(/(.{2})/g, "$1 ")}</div>`;
   } catch (e) { $("tapOut").textContent = e.message; }
 }
@@ -211,7 +213,7 @@ $("boot").onclick = (e) => busy(e.currentTarget, async () => {
 // ------------------------------------------------------------ start: straight to the answer
 (async () => {
   try {
-    try { const i = await fetch("/edge/info").then((r) => (r.ok ? r.json() : null)); if (i?.edge) { EDGE = true; BASE = i.metro; } } catch {}
+    try { const i = await fetch(ROOT + "/edge/info").then((r) => (r.ok ? r.json() : null)); if (i?.edge) { EDGE = true; BASE = i.metro; } } catch {}
     S.meta = await api("/api/meta");
     const opts = S.meta.stations.map((s) => `<option>${esc(s)}</option>`).join("");
     $("st").innerHTML = opts; $("to").innerHTML = opts;
@@ -265,35 +267,41 @@ $("addTrip").onclick = () => {
 };
 
 function renderPlan(r) {
-  const card = (t, i) => {
-    const women = t.best.includes("women") && t.best !== t.general;
-    const pct = (p) => (p == null ? "almost empty" : p + "% full");
-    const colP = (p) => (p == null ? C.green : loadColor(p));
+  const pct = (p) => (p == null ? "almost empty" : p + "% full");
+  const colP = (p) => (p == null ? C.green : loadColor(p));
+  const card = (t) => {
     const shift = t.shift_min >= 5 ? `${t.shift_min} min later` : t.shift_min <= -5 ? `${-t.shift_min} min earlier` : "";
+    const womenTip = !t.coach.includes("women") && (t.women_pct ?? 0) + 15 < (t.coach_pct ?? 0) ? ` <span class="mut">· women: Coach 1, ${pct(t.women_pct)}</span>` : "";
     return `<div class="tl">
       <div class="tl-time"><b>${esc(t.leave_at)}</b>${shift ? `<span class="chip shift">${shift}</span>` : ""}</div>
       <div class="tl-body">
-        <div class="tl-route">${esc(t.start)} <span class="mut">→</span> ${esc(t.end)}</div>
-        <div class="tl-coach">Board <b style="color:${colP(t.general_pct)}">${esc(t.general)}</b> · ${pct(t.general_pct)}${women ? ` <span class="mut">· women: ${esc(t.best.replace(" (women)", ""))}, ${pct(t.best_pct)}</span>` : ""}</div>
+        <div class="tl-route">${esc(t.start)} <span class="mut">→</span> ${esc(t.end)} <span class="mut tl-arr">arrive ${esc(t.arrive_at)}</span></div>
+        <div class="tl-coach">Board <b style="color:${colP(t.coach_pct)}">${esc(t.coach)}</b> · ${pct(t.coach_pct)}${womenTip}</div>
         <div class="tl-busy mut">Busiest on the way: ${esc(t.busiest.station)} <b style="color:${loadColor(t.busiest.pct)}">${t.busiest.pct}%</b></div>
-        ${r.notes?.[i] ? `<div class="tl-note"><span class="spark">✦</span>${esc(r.notes[i])}</div>` : ""}
+        ${t.note ? `<div class="tl-note"><span class="spark">✦</span>${esc(t.note)}</div>` : ""}
       </div></div>`;
   };
+  const byGemini = r.trips.every((t) => t.picked_by === "gemini");
   $("planOut").innerHTML = `
-    ${r.summary ? `<div class="plan-sum"><p>${esc(r.summary)}</p><button class="sm" id="hearPlan"><span class="i">🔊</span>Hear my plan</button></div>` : ""}
+    ${r.summary ? `<div class="plan-sum"><div><div class="by"><span class="spark">✦</span> Planned by Gemini · ${esc(r.model || "")}</div><p>${esc(r.summary)}</p></div><button class="sm" id="hearPlan"><span class="i">🔊</span>Hear my plan</button></div>`
+      : `<div class="plan-sum"><p class="mut">Gemini is unavailable right now (${esc(r.gemini_error || "no answer")}), so Gardi picked the emptiest train near each time.</p></div>`}
+    ${r.summary && !byGemini ? `<p class="mut small">Some trips were picked by Gardi because Gemini's answer did not match a real train.</p>` : ""}
     <div class="timeline">${r.trips.map(card).join("")}</div>`;
   if ($("hearPlan")) $("hearPlan").onclick = (e) => busy(e.currentTarget, async () => {
-    const text = [r.summary, ...r.trips.map((t, i) => `${t.leave_at}, ${t.start} to ${t.end}: board ${t.general}. ${r.notes?.[i] || ""}`)].join(" ");
+    const text = [r.summary, ...r.trips.map((t) => `${t.leave_at}, ${t.start} to ${t.end}: board ${t.coach}. ${t.note || ""}`)].join(" ");
     const { wav_b64 } = await api("/api/speak", { method: "POST", body: JSON.stringify({ text }) });
     new Audio("data:audio/wav;base64," + wav_b64).play().catch(() => {});
   }, " Getting voice…");
   $("planOut").scrollIntoView({ behavior: "smooth", block: "start" });
 }
+$("prefs").value = localStorage.getItem("gardi.prefs") || "";
+$("prefs").onchange = () => localStorage.setItem("gardi.prefs", $("prefs").value);
 $("planBtn").onclick = (e) => busy(e.currentTarget, async () => {
   const bad = TRIPS.find((t) => t.start === t.end || !t.at);
   if (bad) throw new Error("Each trip needs a time and two different stations");
-  renderPlan(await api("/api/plan", { method: "POST", body: JSON.stringify({ trips: TRIPS }) }));
-}, " Planning your day…");
+  localStorage.setItem("gardi.prefs", $("prefs").value);
+  renderPlan(await api("/api/plan", { method: "POST", body: JSON.stringify({ trips: TRIPS, prefs: $("prefs").value }) }));
+}, " Gemini is planning your day…");
 
 function showTab(day) {
   $("tabNow").classList.toggle("on", !day); $("tabDay").classList.toggle("on", day);

@@ -8,6 +8,8 @@ a tip for their trip, and voice answers in Marathi, Hindi or English.
 
 Gardi is a rider app. It is not a tool for the Metro authority and gives the authority no advice.
 
+**Live:** https://how2me.me/gardi/ · **Code:** https://github.com/patelchaitany/gardi
+
 See [PROJECT.md](PROJECT.md) for the plain-language explanation and business model, and
 [ARCHITECTURE.md](ARCHITECTURE.md) for the trust model and data flow.
 
@@ -41,16 +43,33 @@ export GEMINI_API_KEY=...
 | Decrypt (Metro) | 32 ms |
 | Max error vs plaintext | ~2×10⁻⁵ |
 
+## Deploy (Oracle VM, no Docker)
+
+The live demo runs as plain Python on an Ubuntu VM behind the nginx that already serves how2me.me.
+
+```bash
+# on the VM, in ~/gardi (code copied over, .env holds GEMINI_API_KEY)
+uv venv -p 3.12 .venv && uv pip install -p .venv/bin/python -r requirements.txt
+./start_vm.sh        # aggregator on 127.0.0.1:8095, rider app on 127.0.0.1:8081
+# nginx: copy deploy/nginx-gardi.conf to /etc/nginx/snippets/gardi.conf,
+# add "include snippets/gardi.conf;" to the how2me.me server block, then nginx -t && reload
+```
+
+Both services listen on localhost only; nginx serves the app over HTTPS at `/gardi/`.
+`deploy.sh` is still there for Cloud Run.
+
 ## Gemini capabilities used
 
 | Feature | Model | Capability |
 |---|---|---|
 | Trip tip | `gemini-4-hydrogen` | structured JSON output from decrypted totals |
-| Plan my day | `gemini-4-hydrogen` + `gemini-3.8-flash-tts` | Gardi picks each trip's train and coach (±30 min, typical-day totals); Gemini writes and speaks the plan |
+| Plan my day | `gemini-4-hydrogen` + `gemini-3.8-flash-tts` | structured JSON: Gemini chooses each trip's train and coach from up to 5 real departures (±30 min, typical-day totals), following the rider's own words ("must reach by 9:00"); picks are checked against the real options; spoken on request |
 | Ask Gardi (text or voice) | `gemini-4-hydrogen` + `gemini-3.8-flash-tts` | audio input, function calling over 5 tools, spoken reply in the rider's language |
 | Event posters | `gemini-4-hydrogen` | image understanding → event JSON → crowd surge in the forecast |
 
-Models are env-configurable (`GEMINI_MODEL`, `GEMINI_TTS_MODEL`) with automatic fallback.
+Models are env-configurable (`GEMINI_MODEL`, `GEMINI_TTS_MODEL`). When a model hits its free-tier
+daily quota, Gardi moves down a fallback chain of Gemini models (`GEMINI_FALLBACK_MODELS`), so every
+answer still comes from Gemini.
 
 ## Honest limits
 

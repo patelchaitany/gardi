@@ -41,7 +41,7 @@ So today it's one of two options:
    - tells you which coach to board and adds a one-line tip for your trip (which train, where
      crowds are building ahead)
    - plans your day: enter today's trips and get the train and coach with the most space for each,
-     shifted around the IT shift change or a stadium match, with a short spoken summary
+     chosen by Gemini around the IT shift change, a stadium match and your own needs ("must reach by 9:00"), with a short spoken summary
    - answers voice questions ("which coach has space?") in Marathi, Hindi or English, out loud
    - reads a photo of an event poster and adds the expected crowd to the forecast
 

@@ -315,7 +315,8 @@ def _trip_option(i: int, j: int, d: int, h: float) -> dict:
     route = [(line.STATIONS[s], round(max(0.0, fc[s]) * line.OPT_IN_SCALE / cap15 * 100)) for s in stretch]
     busiest = max(route, key=lambda r: r[1])
     leave = (line.timetable(i, d, h, 1) or [_clock(h)])[0]
-    return {"leave_at": leave, "coaches": coaches, "best": best["coach"], "best_pct": best["load_pct"],
+    arrive = _hhmm(leave) + abs(j - i) * line.MIN_PER_HOP / 60
+    return {"leave_at": leave, "arrive_at": _clock(arrive), "coaches": coaches, "best": best["coach"], "best_pct": best["load_pct"],
             "general": general["coach"], "general_pct": general["load_pct"],
             "busiest": {"station": busiest[0], "pct": busiest[1]}, "_score": pct(general) + 0.5 * max(0, busiest[1] - 80)}
 
@@ -328,15 +329,17 @@ class Trip(BaseModel):
 
 class PlanReq(BaseModel):
     trips: list[Trip]
+    prefs: str = ""  # the rider's own words, e.g. "I can use the women's coach, must arrive by 9:15"
 
 
 @app.post("/api/plan")
 def plan(req: PlanReq):
-    """Plan the rider's day: for each trip, the train and coach with the most space within ±30 min
-    of the time they asked for (typical-day totals), then Gemini explains it in plain words."""
+    """Plan the rider's day with Gemini. Gardi gives Gemini up to five real departures per trip
+    (±30 min of the asked time) with typical-day coach loads; Gemini chooses the departure and coach
+    for each trip and explains the day. Gemini's picks are checked against those options."""
     if not 1 <= len(req.trips) <= 6:
         raise HTTPException(400, "add 1 to 6 trips")
-    out = []
+    trips = []
     for t in sorted(req.trips, key=lambda t: _hhmm(t.at)):
         i, j = line.station_index(t.start), line.station_index(t.end)
         if i == j:
@@ -346,23 +349,47 @@ def plan(req: PlanReq):
         for dt in (-0.5, -0.25, 0.0, 0.25, 0.5):
             if 6 <= h + dt <= 22.75:
                 o = _trip_option(i, j, d, h + dt)
-                o["_score"] += 6 * abs(dt * 4)  # prefer the time they asked for
-                opts.append(o)
-        pick = min(opts, key=lambda o: o["_score"])
-        out.append({"start": line.STATIONS[i], "end": line.STATIONS[j], "asked": t.at, "direction": line.DIRECTIONS[d],
-                    "shift_min": round((_hhmm(pick["leave_at"]) - h) * 60),
-                    **{k: v for k, v in pick.items() if not k.startswith("_")}})
-    facts = {"trips": [{k: x[k] for k in ("start", "end", "asked", "leave_at", "best", "best_pct", "general", "general_pct", "busiest")} for x in out],
-             "events": [{k: e.get(k) for k in ("name", "station", "start", "expected_crowd")} for e in M["events"]]}
+                o["_score"] += 6 * abs(dt * 4)
+                if all(o["leave_at"] != x["leave_at"] for x in opts):
+                    opts.append(o)
+        trips.append({"start": line.STATIONS[i], "end": line.STATIONS[j], "asked": t.at, "h": h,
+                      "direction": line.DIRECTIONS[d], "opts": opts})
+    load = lambda c: "nearly empty" if c["load_pct"] is None else f'{c["load_pct"]}%'
+    facts = {
+        "rider_preferences": req.prefs.strip()[:300] or "none given",
+        "trips": [{"trip": n + 1, "from": t["start"], "to": t["end"], "asked_time": t["asked"],
+                   "options": [{"leave_at": o["leave_at"], "arrive_at": o["arrive_at"],
+                                "coach_load": {c["coach"]: load(c) for c in o["coaches"]},
+                                "busiest_on_route": o["busiest"]} for o in t["opts"]]} for n, t in enumerate(trips)],
+        "events": [{k: e.get(k) for k in ("name", "station", "start", "end", "expected_crowd")} for e in M["events"]],
+    }
     key = json.dumps(facts, sort_keys=True, default=str)
     plans = M.setdefault("plans", {})
+    err = None
     if key not in plans:
         try:
             plans[key] = _ai(gemini.day_plan, facts)
-        except HTTPException as e:  # the plan still works without Gemini's words
-            return {"trips": out, "summary": None, "notes": [], "gemini_error": str(e.detail)[:200], "basis": "typical day"}
-    g = plans[key]
-    return {"trips": out, "summary": g.get("summary"), "notes": g.get("notes", []), "model": gemini.LAST_MODEL["name"], "basis": "typical day"}
+        except HTTPException as e:
+            err = str(e.detail)[:200]
+    g = plans.get(key) or {}
+    gtrips = g.get("trips") or []
+    out = []
+    for n, t in enumerate(trips):
+        gp = gtrips[n] if n < len(gtrips) else {}
+        opt = next((o for o in t["opts"] if o["leave_at"] == gp.get("leave_at")), None)
+        coach = gp.get("coach") if gp.get("coach") in line.COACHES else None
+        by = "gemini" if opt and coach else "fallback"  # Gemini answered with something off the list
+        opt = opt or min(t["opts"], key=lambda o: o["_score"])
+        coach = coach or opt["general"]
+        women = opt["coaches"][0]
+        out.append({"start": t["start"], "end": t["end"], "asked": t["asked"], "direction": t["direction"],
+                    "leave_at": opt["leave_at"], "arrive_at": opt["arrive_at"],
+                    "shift_min": round((_hhmm(opt["leave_at"]) - t["h"]) * 60),
+                    "coach": coach, "coach_pct": next(c["load_pct"] for c in opt["coaches"] if c["coach"] == coach),
+                    "women_pct": women["load_pct"], "coaches": opt["coaches"], "busiest": opt["busiest"],
+                    "note": gp.get("note"), "picked_by": by, "options": len(t["opts"])})
+    return {"trips": out, "summary": g.get("summary"), "model": gemini.LAST_MODEL["name"] if g else None,
+            "gemini_error": err, "basis": "typical day"}
 
 
 class SpeakReq(BaseModel):
