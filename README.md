@@ -1,7 +1,11 @@
 # Gardi (गर्दी) — which coach has space, without tracking anyone
 
+<p align="center"><img src="docs/gardi_demo.gif" alt="Gardi demo: pick University to Hinjewadi, ask which coach, see the privacy proof, plan the day with Gemini" width="360"></p>
+
+<p align="center"><b>Demo:</b> <a href="docs/gardi_demo.mp4">gardi_demo.mp4</a> (23 s) · <b>Live:</b> <a href="https://how2me.me/gardi/">how2me.me/gardi</a></p>
+
 Riders' phones encrypt where they are (station × coach × direction) with fully homomorphic
-encryption. An untrusted aggregator on Cloud Run adds the encrypted reports and runs a forecast
+encryption. An untrusted aggregator adds the encrypted reports and runs a forecast
 model whose **weights are also encrypted**. Only Gardi's key service can decrypt, and only the
 totals. Gemini then turns those privacy-safe totals into help for riders: which coach to board,
 a tip for their trip, and voice answers in Marathi, Hindi or English.
