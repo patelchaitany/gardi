@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#000000">
+<title>Gardi · Which coach has space?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css?v=33">
+<link rel="stylesheet" href="/static/focus.css?v=33">
+</head>
+<body class="focus">
+<header class="topbar">
+  <div class="brand"><div class="logo">ग</div><b>Gardi</b></div>
+  <div class="bar-r">
+    <button class="pill-private" id="openPrivacy"><span class="i">🔒</span>We never track you</button>
+    <button class="ghost icon" id="openDemo" title="Demo controls" aria-label="Demo controls">⋯</button>
+  </div>
+</header>
+
+<main class="stage-main rider">
+  <div class="seg tabs" role="tablist"><button id="tabNow" class="on" role="tab">Now</button><button id="tabDay" role="tab">Plan my day</button></div>
+
+  <div id="nowView" class="view">
+  <div class="where">
+    <label class="fld"><span>From</span><select id="st" aria-label="From station"></select></label>
+    <label class="fld"><span>To</span><select id="to" aria-label="To station"></select></label>
+    <button class="ghost icon swap" id="swap" title="Swap" aria-label="Swap From and To">⇅</button>
+  </div>
+
+  <!-- the one answer a rider wants -->
+  <section class="action answer" id="occ" aria-live="polite"><div class="skeleton">Checking coaches…</div></section>
+
+  <section class="ask">
+    <div id="ans" class="thread"></div>
+    <form class="askbar" id="askForm">
+      <button type="button" class="mic" id="mic" title="Hold to ask by voice" aria-label="Hold to ask by voice">🎙️</button>
+      <input id="q" placeholder="Ask in मराठी, हिंदी or English" autocomplete="off">
+      <button class="primary send" aria-label="Ask">↑</button>
+    </form>
+  </section>
+
+  <section class="line" aria-label="Crowd along the line in 15 minutes">
+    <div class="line-h"><span id="lineTitle">Along the line · next 15 min</span><span class="legend"><i class="lg g"></i>space<i class="lg y"></i>filling<i class="lg o"></i>packed</span></div>
+    <div id="mapSvg" class="map-min"><div class="skeleton">Encrypting rider reports…</div></div>
+  </section>
+
+  <details class="share" id="share"><summary><span class="i">🔒</span>Share my coach privately</summary><div id="shareBody"></div></details>
+  </div>
+
+  <div id="dayView" class="view" hidden>
+    <div id="trips" class="trips"></div>
+    <button class="ghost add-trip" id="addTrip">+ Add a trip</button>
+    <button class="primary big" id="planBtn">Plan my day</button>
+    <p class="mut small note">Later times use a typical day's crowd, not live counts. Your trips are saved on this phone and go to Gemini only to write the plan, with no name or account.</p>
+    <div id="planOut"></div>
+  </div>
+</main>
+
+<!-- drawers: everything that isn't the main answer -->
+<aside class="drawer" id="privacy" hidden>
+  <div class="drawer-h"><h2>How Gardi keeps you private</h2><button class="ghost icon close" data-close="privacy">✕</button></div>
+  <p class="mut">Phones encrypt which coach they are in. The cloud adds up encrypted numbers it cannot read. Gardi's key service decrypts only the totals, and hides any coach with fewer than 3 reports. Gemini sees totals, never a rider.</p>
+  <div class="steps" id="pipe"></div>
+  <h3>Last report, as the server sees it</h3>
+  <div class="hex" id="hex">—</div>
+  <dl class="kv" id="proofKv"></dl>
+</aside>
+
+<aside class="drawer" id="demo" hidden>
+  <div class="drawer-h"><h2>Demo controls</h2><button class="ghost icon close" data-close="demo">✕</button></div>
+  <label class="ctl">Time of day <span class="clock" id="clock">09:00</span><input type="range" id="hour" min="6" max="22.5" step="0.25" value="9"></label>
+  <label class="ctl">Opted-in phones <input type="number" id="riders" value="500" min="20" max="2000" step="50"></label>
+  <div class="row2"><button class="primary" id="sim">Simulate encrypted phones</button><button id="boot">New keys</button></div>
+  <p class="mut small" id="simInfo"></p>
+  <h3>Public events</h3>
+  <div id="events"></div>
+  <label class="drop"><span class="i">🖼️</span>Add an event from a poster<input type="file" id="poster" accept="image/*" hidden></label>
+</aside>
+<div class="scrim" id="scrim" hidden></div>
+<div id="toast"></div>
+<script src="/static/app.js?v=33"></script>
+</body>
+</html>
